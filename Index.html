@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบติดตามและรายงานสถิติการให้บริการคิว — สำนักงานที่ดินจังหวัดพะเยา</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-2: #161f30;
+      --border: #1f2937;
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+      --brand: #2563eb;
+      --brand-hover: #1d4ed8;
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --radius: 14px;
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --font: "Noto Sans Thai", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: var(--space-6) var(--space-4) var(--space-8);
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: var(--space-4);
+      margin-bottom: var(--space-6);
+    }
+
+    .header-title h1 {
+      margin: 0 0 var(--space-1);
+      font-size: clamp(1.25rem, 2.5vw, 1.65rem);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .header-title p {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .status-pill.live {
+      background: var(--green-bg);
+      color: var(--green);
+      border-color: rgba(34, 197, 94, 0.28);
+    }
+
+    .status-pill.connecting {
+      background: var(--amber-bg);
+      color: var(--amber);
+      border-color: rgba(245, 158, 11, 0.28);
+    }
+
+    .status-pill.error {
+      background: var(--red-bg);
+      color: var(--red);
+      border-color: rgba(239, 68, 68, 0.28);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .status-pill.live .dot {
+      box-shadow: 0 0 8px currentColor;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* Alert Banner */
+    .alert-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-4);
+      border-radius: 10px;
+      margin-bottom: var(--space-6);
+      font-size: 0.9rem;
+      background: var(--amber-bg);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .alert-banner.visible { display: flex; flex-wrap: wrap; }
+    .alert-banner.danger {
+      background: var(--red-bg);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: var(--space-6);
+      margin-bottom: var(--space-6);
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-3);
+      margin-bottom: var(--space-4);
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.125rem;
+      font-weight: 600;
+    }
+
+    .meta-time {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: var(--space-6);
+      padding: var(--space-2) 0;
+    }
+
+    .kpi-box {
+      text-align: center;
+      padding: var(--space-4);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .kpi-label {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: var(--space-2);
+    }
+
+    .kpi-value {
+      font-size: clamp(2.25rem, 5vw, 3.25rem);
+      font-weight: 700;
+      line-height: 1.15;
+      margin-bottom: var(--space-2);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-value.highlight { color: var(--green); }
+
+    .kpi-sub {
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+
+    /* Counter Summary Pills */
+    .counter-summary {
+      margin-top: var(--space-4);
+      padding-top: var(--space-4);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .counter-summary-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-right: var(--space-2);
+    }
+
+    .counter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+
+    .counter-chip strong {
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Controls & Buttons */
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      align-items: center;
+      margin-bottom: var(--space-4);
+    }
+
+    .input, .select {
+      font: inherit;
+      font-size: 0.9rem;
+      color: var(--ink);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .input:focus, .select:focus {
+      border-color: var(--brand);
+    }
+
+    .input { min-width: 200px; flex: 1 1 200px; }
+
+    .btn {
+      font: inherit;
+      font-size: 0.875rem;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover { background: #1e293b; border-color: #334155; }
+    .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+    .btn-primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--brand-hover);
+      border-color: var(--brand-hover);
+    }
+
+    /* Table */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.925rem;
+    }
+
+    th, td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: var(--surface-2);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+
+    td.num, th.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+
+    .empty-state {
+      text-align: center;
+      padding: var(--space-8) var(--space-4);
+      color: var(--muted);
+      font-size: 0.925rem;
+    }
+
+    /* Tabs for Stats */
+    .tabs {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      font: inherit;
+      font-size: 0.875rem;
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--brand);
+      color: #ffffff;
+    }
+
+    .tab-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+    /* Chart Container */
+    .chart-container {
+      position: relative;
+      height: 300px;
+      width: 100%;
+      margin-top: var(--space-3);
+    }
+
+    .stats-insight {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-4);
+      margin-top: var(--space-4);
+      padding-top: var(--space-4);
+      border-top: 1px solid var(--border);
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+
+    .stats-insight strong { color: var(--ink); }
+
+    .footnote {
+      margin-top: var(--space-3);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    /* Gap log */
+    .gap-log {
+      margin-top: var(--space-4);
+      font-size: 0.825rem;
+      color: var(--muted);
+    }
+
+    .gap-log ul {
+      margin: var(--space-2) 0 0;
+      padding-left: 18px;
+    }
+
+    /* Fallback Bar Chart */
+    .fallback-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      height: 240px;
+      padding: 20px 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .fallback-bar-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+    }
+
+    .fallback-bar {
+      width: 100%;
+      max-width: 48px;
+      background: var(--brand);
+      border-radius: 6px 6px 0 0;
+      min-height: 4px;
+      transition: height 0.2s ease;
+    }
+
+    .fallback-label {
+      margin-top: 8px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .fallback-val {
+      margin-bottom: 4px;
+      font-size: 0.75rem;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 640px) {
+      .container { padding: var(--space-4) var(--space-3); }
+      .card { padding: var(--space-4); }
+      th, td { padding: 10px 12px; }
+    }
+
+    /* View Switcher & Public Counter Grid */
+    .view-switcher {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .view-btn {
+      font: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .view-btn.active {
+      background: var(--brand);
+      color: #ffffff;
+    }
+
+    .view-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+    .counter-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: var(--space-4);
+    }
+
+    .counter-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--green);
+      border-radius: 12px;
+      padding: var(--space-4);
+      text-align: center;
+    }
+
+    .counter-card-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--green);
+      margin-bottom: var(--space-2);
+    }
+
+    .counter-card-queue {
+      font-size: 2.25rem;
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--ink);
+      margin-bottom: var(--space-2);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .counter-card-sub {
+      font-size: 0.825rem;
+      color: var(--muted);
+    }
+
+    .hidden-view {
+      display: none !important;
+    }
+
+    /* Stats controls & Pagination */
+    .stats-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      align-items: center;
+    }
+
+    .pagination-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-3);
+      margin-top: var(--space-4);
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+
+    .pagination-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-title">
+        <h1>ระบบติดตามและรายงานสถิติการให้บริการคิว</h1>
+        <p>สำนักงานที่ดินจังหวัดพะเยา • ดูสถานะคิวออนไลน์แบบเรียลไทม์ (Read-only)</p>
+      </div>
+      <div class="header-actions">
+        <div class="view-switcher" role="tablist" aria-label="เลือกมุมมองหน้าจอ">
+          <button type="button" class="view-btn active" role="tab" aria-selected="true" data-mode="public">รายการคิวล่าสุด</button>
+          <button type="button" class="view-btn" role="tab" aria-selected="false" data-mode="officer">รายการคิวทั้งหมด</button>
+        </div>
+        <span id="sseStatusPill" class="status-pill connecting">
+          <span class="dot"></span>
+          <span id="sseStatusText">กำลังเชื่อมต่อ Cloud...</span>
+        </span>
+        <button type="button" class="btn" id="reconnectBtn">เชื่อมต่อใหม่</button>
+      </div>
+    </header>
+
+    <!-- Connection / Stale Alert -->
+    <div id="alertBanner" class="alert-banner" role="alert">
+      <span id="alertMessage"></span>
+    </div>
+
+    <!-- Section 1: ภาพรวมการให้บริการ -->
+    <section class="card" aria-labelledby="overviewHeading">
+      <div class="card-header">
+        <h2 class="card-title" id="overviewHeading">ภาพรวมการให้บริการ</h2>
+        <span class="meta-time" id="lastUpdateText">อัปเดตล่าสุด: —</span>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-label">คิวล่าสุดที่เรียก</div>
+          <div class="kpi-value highlight" id="latestQueueNo">—</div>
+          <div class="kpi-sub" id="latestCounterText">ช่องบริการ —</div>
+        </div>
+
+        <div class="kpi-box">
+          <div class="kpi-label">จำนวนคิวที่เรียกวันนี้</div>
+          <div class="kpi-value" id="todayCount">0</div>
+          <div class="kpi-sub">เหตุการณ์การเรียกคิวที่ตรวจพบ (<span id="serviceDateLabel">—</span>)</div>
+        </div>
+      </div>
+
+      <div class="counter-summary" id="counterSummary">
+        <span class="counter-summary-label">แยกตามช่องบริการ:</span>
+        <span class="meta-time">ยังไม่มีข้อมูลการเรียกคิว</span>
+      </div>
+    </section>
+
+    <!-- Public View: รายการคิวล่าสุด -->
+    <section class="card" id="publicCounterSection" aria-labelledby="publicCounterHeading">
+      <div class="card-header">
+        <h2 class="card-title" id="publicCounterHeading">สถานะคิวแต่ละช่องบริการ</h2>
+        <span class="meta-time">แสดงหมายเลขคิวล่าสุดที่เรียกของแต่ละช่อง</span>
+      </div>
+      <div id="publicCounterGrid" class="counter-cards-grid">
+        <div class="empty-state">รอรับข้อมูลการเรียกคิวจากระบบกรมที่ดิน...</div>
+      </div>
+    </section>
+
+    <!-- Section 2: สถิติ (ย้ายมาอยู่ด้านบนของประวัติการเรียกคิว) -->
+    <section class="card hidden-view" id="statsSection" aria-labelledby="statsHeading">
+      <div class="card-header">
+        <h2 class="card-title" id="statsHeading">สถิติรายชั่วโมง</h2>
+        <div class="stats-controls">
+          <div class="tabs" role="tablist" aria-label="มุมมองสถิติ">
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-view="hourly">รายชั่วโมง</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-view="counter">แยกตามช่องบริการ</button>
+          </div>
+          <div class="tabs" role="tablist" aria-label="รูปแบบกราฟ">
+            <button type="button" class="tab-btn chart-type-btn active" role="tab" aria-selected="true" data-chart="bar">กราฟแท่ง</button>
+            <button type="button" class="tab-btn chart-type-btn" role="tab" aria-selected="false" data-chart="pie">กราฟวงกลม</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-container" id="chartWrapper">
+        <canvas id="statsChart"></canvas>
+      </div>
+
+      <div class="stats-insight" id="statsInsight">
+        <span>ช่วงเวลาที่มีการเรียกคิวหนาแน่นที่สุด: <strong id="peakHourText">—</strong></span>
+        <span>ช่องบริการที่เรียกคิวมากที่สุด: <strong id="peakCounterText">—</strong></span>
+      </div>
+
+      <p class="footnote">
+        * หมายเหตุ: จำนวนคิวในรายงานหมายถึงจำนวนเหตุการณ์การเรียกคิวที่ตรวจพบ ไม่ใช่จำนวนประชาชนทั้งหมดที่มารับบริการ
+      </p>
+    </section>
+
+    <!-- Section 3: ประวัติการเรียกคิววันนี้ -->
+    <section class="card hidden-view" id="historySection" aria-labelledby="historyHeading">
+      <div class="card-header">
+        <h2 class="card-title" id="historyHeading">ประวัติการเรียกคิววันนี้</h2>
+        <button type="button" class="btn btn-primary" id="exportCsvBtn">ส่งออก CSV</button>
+      </div>
+
+      <div class="controls-row">
+        <input type="search" id="searchQueueInput" class="input" placeholder="ค้นหาหมายเลขคิว เช่น 6002" aria-label="ค้นหาหมายเลขคิว">
+        <select id="filterCounterSelect" class="select" aria-label="กรองตามช่องบริการ">
+          <option value="">ทุกช่องบริการ</option>
+        </select>
+        <select id="pageSizeSelect" class="select" aria-label="จำนวนรายการต่อหน้า">
+          <option value="10" selected>แสดง 10 รายการ/หน้า</option>
+          <option value="20">แสดง 20 รายการ/หน้า</option>
+          <option value="50">แสดง 50 รายการ/หน้า</option>
+          <option value="all">แสดงทั้งหมด</option>
+        </select>
+        <button type="button" class="btn" id="sortOrderBtn" data-order="desc">เรียง: ล่าสุดก่อน</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>เวลา (Asia/Bangkok)</th>
+              <th class="num">หมายเลขคิว</th>
+              <th class="num">ช่องบริการ</th>
+              <th class="num">ลำดับคิว (order)</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody">
+            <tr>
+              <td colspan="4" class="empty-state">รอรับข้อมูลการเรียกคิวใหม่จากระบบกรมที่ดิน...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination-bar" id="paginationBar" style="display: none;">
+        <span id="paginationInfo">แสดง 0 รายการ</span>
+        <div class="pagination-actions">
+          <button type="button" class="btn" id="prevPageBtn">ก่อนหน้า</button>
+          <span id="pageIndicator">หน้า 1 / 1</span>
+          <button type="button" class="btn" id="nextPageBtn">ถัดไป</button>
+        </div>
+      </div>
+
+      <div class="gap-log" id="gapLogContainer" style="display: none;">
+        <strong>บันทึกช่วงเวลาการเชื่อมต่อ / ข้อมูลขาดช่วง:</strong>
+        <ul id="gapLogList"></ul>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const SSE_URL = "https://elands.dol.go.th/QueueOnlineServer/service/queue_stream/291";
+    const STORAGE_KEY_PREFIX = "phayao_dol_queue_291_";
+    const SOURCE_STORAGE_KEY = "phayao_dol_queue_291_source";
+    const SYNC_MODE_STORAGE_KEY = "phayao_dol_queue_291_sync_mode";
+    const STALE_THRESHOLD_MS = 5 * 60 * 1000; // 5 minutes
+
+    const FIREBASE_DB_URL = "https://phayao-queue-291-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+    // App State
+    let currentSyncMode = "viewer"; // "viewer" (Cloud-only published mode)
+    let currentSseUrl = SSE_URL;
+    let eventSource = null;
+    let firebaseEventSource = null;
+    let lastRawData = null;
+    let lastEventTimestamp = null;
+    let currentDolDate = null;
+    let currentServiceDate = getBangkokDateString();
+    let isFirstSnapshot = true;
+
+    let historyRecords = []; // { serviceDate, dolDate, time, detectedAt, queueNo, counterNo, order, eventKey }
+    let seenKeys = new Set();
+    let gapLogs = []; // { time, message }
+
+    let currentStatsView = "hourly"; // "hourly" | "counter"
+    let currentChartType = "bar"; // "bar" | "pie"
+    let currentViewMode = "public"; // "public" | "officer"
+    let sortOrder = "desc"; // "desc" | "asc"
+    let pageSize = 10; // 10 | 20 | "all"
+    let currentPage = 1;
+    let chartInstance = null;
+
+    // Helpers: Timezone Asia/Bangkok
+    function getBangkokDateString(dateObj = new Date()) {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Bangkok",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).formatToParts(dateObj);
+      const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
+      return `${map.year}-${map.month}-${map.day}`;
+    }
+
+    function getBangkokTimeString(dateObj = new Date()) {
+      return dateObj.toLocaleTimeString("th-TH", {
+        timeZone: "Asia/Bangkok",
+        hour12: false,
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+    }
+
+    function getBangkokHour(dateObj = new Date()) {
+      const h = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Bangkok",
+        hour12: false,
+        hour: "2-digit"
+      }).format(dateObj);
+      return h.padStart(2, "0") + ":00";
+    }
+
+    function safeParse(val) {
+      if (val === null || val === undefined) return null;
+      if (typeof val === "object") return val;
+      if (typeof val !== "string") return null;
+      try {
+        return JSON.parse(val);
+      } catch {
+        return null;
+      }
+    }
+
+    // Storage (best-effort wrapped in try/catch)
+    function loadDailyState(dateStr) {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_PREFIX + dateStr);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.records)) {
+          const deduped = [];
+          const seen = new Set();
+          parsed.records.forEach(r => {
+            if (!r || !r.queueNo) return;
+            const key = `${r.dolDate || dateStr}|${String(r.counterNo ?? "")}|${String(r.queueNo)}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              deduped.push({ ...r, eventKey: key });
+            }
+          });
+          historyRecords = deduped;
+          seenKeys = seen;
+        }
+        if (Array.isArray(parsed.gapLogs)) {
+          gapLogs = parsed.gapLogs;
+        }
+        if (parsed.dolDate) {
+          currentDolDate = parsed.dolDate;
+        }
+      } catch {
+        // Ignore storage errors in restricted environments
+      }
+    }
+
+    function saveDailyState() {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY_PREFIX + currentServiceDate,
+          JSON.stringify({
+            dolDate: currentDolDate,
+            records: historyRecords,
+            gapLogs
+          })
+        );
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    // Firebase Cloud Sync via REST & SSE (Daily-only, no cross-day accumulation)
+    function sanitizeFirebaseKey(str) {
+      return String(str).replace(/[.#$\[\]\/]/g, "_");
+    }
+
+    function syncRecordToFirebase(record) {
+      if (currentSyncMode !== "collector" || !record) return;
+      try {
+        const key = sanitizeFirebaseKey(`${record.counterNo}_${record.queueNo}`);
+        fetch(`${FIREBASE_DB_URL}/queues_daily/${currentServiceDate}/records/${key}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(record)
+        }).catch(() => {});
+      } catch {}
+    }
+
+    function syncMetaToFirebase(latestQueueNo, latestCounterNo) {
+      if (currentSyncMode !== "collector") return;
+      try {
+        fetch(`${FIREBASE_DB_URL}/queues_daily/${currentServiceDate}/meta.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            dolDate: currentDolDate || currentServiceDate,
+            latestQueueNo: latestQueueNo || "—",
+            latestCounterNo: latestCounterNo || "—",
+            lastUpdatedAt: getBangkokTimeString(),
+            updatedTimestamp: Date.now()
+          })
+        }).catch(() => {});
+      } catch {}
+    }
+
+    function syncGapLogsToFirebase() {
+      if (currentSyncMode !== "collector") return;
+      try {
+        fetch(`${FIREBASE_DB_URL}/queues_daily/${currentServiceDate}/gapLogs.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(gapLogs.slice(0, 15))
+        }).catch(() => {});
+      } catch {}
+    }
+
+    function cleanupOldFirebaseDays(activeDateStr) {
+      if (currentSyncMode !== "collector") return;
+      try {
+        fetch(`${FIREBASE_DB_URL}/queues_daily.json?shallow=true`)
+          .then(res => res.ok ? res.json() : null)
+          .then(val => {
+            if (!val || typeof val !== "object") return;
+            Object.keys(val).forEach((dateKey) => {
+              if (dateKey !== activeDateStr) {
+                fetch(`${FIREBASE_DB_URL}/queues_daily/${dateKey}.json`, { method: "DELETE" }).catch(() => {});
+              }
+            });
+          })
+          .catch(() => {});
+      } catch {}
+    }
+
+    function stopFirebaseViewer() {
+      if (firebaseEventSource) {
+        firebaseEventSource.close();
+        firebaseEventSource = null;
+      }
+    }
+
+    function applyCloudSnapshot(data) {
+      lastEventTimestamp = Date.now();
+
+      if (!data) {
+        historyRecords = [];
+        seenKeys = new Set();
+        gapLogs = [];
+        document.getElementById("latestQueueNo").textContent = "—";
+        document.getElementById("latestCounterText").textContent = "ช่องบริการ —";
+        document.getElementById("lastUpdateText").textContent = "อัปเดตล่าสุด: รอข้อมูลจากเครื่องหลัก...";
+        renderAll();
+        return;
+      }
+
+      if (data.meta) {
+        currentDolDate = data.meta.dolDate || currentDolDate;
+        if (data.meta.latestQueueNo) {
+          document.getElementById("latestQueueNo").textContent = data.meta.latestQueueNo;
+          document.getElementById("latestCounterText").textContent = "ช่องบริการ " + (data.meta.latestCounterNo ?? "—");
+        }
+        if (data.meta.lastUpdatedAt) {
+          document.getElementById("lastUpdateText").textContent = "อัปเดตล่าสุด (Cloud): " + data.meta.lastUpdatedAt;
+        }
+      }
+
+      const rawRecords = data.records ? Object.values(data.records) : [];
+      rawRecords.sort((a, b) => String(a.detectedAt || "").localeCompare(String(b.detectedAt || "")));
+      historyRecords = rawRecords;
+      seenKeys = new Set(rawRecords.map(r => r.eventKey));
+      gapLogs = Array.isArray(data.gapLogs) ? data.gapLogs : [];
+      renderAll();
+    }
+
+    function fetchCloudDayOnce(listenDate) {
+      return fetch(`${FIREBASE_DB_URL}/queues_daily/${listenDate}.json`)
+        .then(res => {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(data => {
+          applyCloudSnapshot(data);
+        });
+    }
+
+    function startFirebaseViewer() {
+      if (eventSource) {
+        eventSource.close();
+        eventSource = null;
+      }
+      stopFirebaseViewer();
+
+      setConnectionStatus("connecting", "กำลังเชื่อมต่อ Cloud...");
+      hideAlert();
+
+      const listenDate = getBangkokDateString();
+      currentServiceDate = listenDate;
+
+      fetchCloudDayOnce(listenDate).catch(() => {
+        setConnectionStatus("error", "อ่านข้อมูล Cloud ไม่สำเร็จ");
+        showAlert("ไม่สามารถอ่านข้อมูลจาก Firebase ได้ กรุณาตรวจสอบสิทธิ์ Rules หรืออินเทอร์เน็ต", true);
+      });
+
+      try {
+        firebaseEventSource = new EventSource(`${FIREBASE_DB_URL}/queues_daily/${listenDate}.json`);
+        firebaseEventSource.onopen = () => {
+          setConnectionStatus("live", "ข้อมูลสด (Cloud)");
+          hideAlert();
+        };
+        firebaseEventSource.addEventListener("put", (evt) => {
+          setConnectionStatus("live", "ข้อมูลสด (Cloud)");
+          hideAlert();
+          const payload = safeParse(evt.data);
+          if (payload && payload.path === "/") {
+            applyCloudSnapshot(payload.data);
+          } else {
+            fetchCloudDayOnce(listenDate).catch(() => {});
+          }
+        });
+        firebaseEventSource.addEventListener("patch", () => {
+          setConnectionStatus("live", "ข้อมูลสด (Cloud)");
+          hideAlert();
+          fetchCloudDayOnce(listenDate).catch(() => {});
+        });
+        firebaseEventSource.onerror = () => {
+          setConnectionStatus("error", "การเชื่อมต่อ Cloud ขัดข้อง");
+          showAlert("การเชื่อมต่อ Cloud ขัดข้อง ระบบกำลังพยายามเชื่อมต่อใหม่อัตโนมัติ", true);
+        };
+      } catch {
+        setConnectionStatus("error", "เชื่อมต่อ Cloud ไม่สำเร็จ");
+        showAlert("ไม่สามารถสร้างการเชื่อมต่อ Cloud ได้ กรุณาตรวจสอบอินเทอร์เน็ต", true);
+      }
+    }
+
+    function startDataConnection() {
+      const sseSelect = document.getElementById("sseSourceSelect");
+      if (sseSelect) {
+        sseSelect.style.display = currentSyncMode === "viewer" ? "none" : "";
+      }
+
+      if (currentSyncMode === "viewer") {
+        startFirebaseViewer();
+      } else {
+        stopFirebaseViewer();
+        if (currentSyncMode === "collector") {
+          cleanupOldFirebaseDays(currentServiceDate);
+        }
+        connectSSE();
+      }
+    }
+
+    // Gap Logging
+    function addGapLog(message) {
+      const entry = {
+        time: getBangkokTimeString(),
+        message
+      };
+      gapLogs.unshift(entry);
+      if (gapLogs.length > 30) gapLogs.pop();
+      saveDailyState();
+      syncGapLogsToFirebase();
+      renderGapLogs();
+    }
+
+    function renderGapLogs() {
+      const container = document.getElementById("gapLogContainer");
+      const list = document.getElementById("gapLogList");
+      if (gapLogs.length === 0) {
+        container.style.display = "none";
+        return;
+      }
+      container.style.display = "block";
+      list.innerHTML = gapLogs
+        .slice(0, 8)
+        .map(g => `<li>[${g.time}] ${escapeHtml(g.message)}</li>`)
+        .join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Status UI
+    function setConnectionStatus(state, text) {
+      const pill = document.getElementById("sseStatusPill");
+      const label = document.getElementById("sseStatusText");
+      pill.className = "status-pill " + state;
+      label.textContent = text;
+    }
+
+    function showAlert(message, isDanger = false) {
+      const banner = document.getElementById("alertBanner");
+      const msgEl = document.getElementById("alertMessage");
+      msgEl.textContent = message;
+      banner.className = "alert-banner visible" + (isDanger ? " danger" : "");
+    }
+
+    function hideAlert() {
+      document.getElementById("alertBanner").className = "alert-banner";
+    }
+
+    // Daily Rollover Check
+    function checkDailyRollover(incomingDolDate) {
+      const todayStr = getBangkokDateString();
+      const dateChanged = todayStr !== currentServiceDate;
+      const dolDateChanged = incomingDolDate && currentDolDate && incomingDolDate !== currentDolDate;
+
+      if (dateChanged || dolDateChanged) {
+        currentServiceDate = todayStr;
+        currentDolDate = incomingDolDate || currentDolDate;
+        historyRecords = [];
+        seenKeys = new Set();
+        gapLogs = [];
+        isFirstSnapshot = true;
+        saveDailyState();
+        cleanupOldFirebaseDays(currentServiceDate);
+        renderAll();
+      } else if (incomingDolDate && !currentDolDate) {
+        currentDolDate = incomingDolDate;
+      }
+    }
+
+    // SSE Connection
+    function connectSSE() {
+      if (eventSource) {
+        eventSource.close();
+        eventSource = null;
+      }
+
+      setConnectionStatus("connecting", "กำลังเชื่อมต่อ...");
+
+      if (window.location.protocol === "https:" && currentSseUrl.startsWith("http://")) {
+        setConnectionStatus("error", "ถูกบล็อก (HTTP)");
+        showAlert("แหล่งข้อมูลเครือข่ายภายใน (ilands แบบ HTTP) ไม่สามารถเชื่อมต่อจากหน้าเว็บ HTTPS ได้ กรุณาดาวน์โหลดไฟล์ index.html ไปเปิดใช้งานในเครื่องสำนักงานโดยตรง", true);
+        return;
+      }
+
+      try {
+        eventSource = new EventSource(currentSseUrl);
+      } catch (err) {
+        setConnectionStatus("error", "เชื่อมต่อไม่สำเร็จ");
+        showAlert("ไม่สามารถสร้างการเชื่อมต่อ SSE ได้ กรุณาตรวจสอบเครือข่ายหรือเปิดใช้งานผ่านเว็บเบราว์เซอร์", true);
+        return;
+      }
+
+      let wasDisconnected = false;
+
+      eventSource.onopen = () => {
+        setConnectionStatus("live", "ข้อมูลสด");
+        hideAlert();
+        if (wasDisconnected) {
+          addGapLog("เชื่อมต่อ SSE กลับเข้ามาสำเร็จ");
+          wasDisconnected = false;
+        }
+      };
+
+      eventSource.onmessage = (event) => {
+        lastEventTimestamp = Date.now();
+        document.getElementById("lastUpdateText").textContent = "อัปเดตล่าสุด: " + getBangkokTimeString();
+        hideAlert();
+
+        // Level 1 Dedup: exact raw string match
+        if (event.data === lastRawData) {
+          return;
+        }
+        lastRawData = event.data;
+
+        const layer1 = safeParse(event.data);
+        if (!layer1) return;
+
+        const layer2 = safeParse(layer1.manageListQueue);
+        if (!layer2) return;
+
+        const dolDate = layer2.date || "";
+        checkDailyRollover(dolDate);
+
+        const currentQueue = safeParse(layer2.currentQueue);
+        const queueArr = Array.isArray(layer2.queue) ? layer2.queue : [];
+
+        // Update latest queue KPI immediately from real currentQueue
+        if (currentQueue && currentQueue.queueNo) {
+          document.getElementById("latestQueueNo").textContent = currentQueue.queueNo;
+          document.getElementById("latestCounterText").textContent = "ช่องบริการ " + (currentQueue.counterNo ?? "—");
+          syncMetaToFirebase(currentQueue.queueNo, currentQueue.counterNo ?? "—");
+        }
+
+        const now = new Date();
+        const nowTime = getBangkokTimeString(now);
+        const nowHour = getBangkokHour(now);
+        let addedAny = false;
+
+        // Helper to record a unique queue call event (without order, because order shifts in the 20-item sliding window)
+        const tryRecordEvent = (item, recordNow) => {
+          if (!item || !item.queueNo) return;
+          const counterNo = String(item.counterNo ?? "");
+          const queueNo = String(item.queueNo ?? "");
+          const order = item.order !== undefined && item.order !== null ? Number(item.order) : "";
+          const eventKey = `${dolDate || currentServiceDate}|${counterNo}|${queueNo}`;
+
+          if (seenKeys.has(eventKey)) return;
+          seenKeys.add(eventKey);
+
+          if (recordNow) {
+            const newRecord = {
+              serviceDate: currentServiceDate,
+              dolDate: dolDate || currentServiceDate,
+              time: nowTime,
+              hour: nowHour,
+              detectedAt: now.toISOString(),
+              queueNo,
+              counterNo,
+              order,
+              eventKey
+            };
+            historyRecords.push(newRecord);
+            syncRecordToFirebase(newRecord);
+            addedAny = true;
+          }
+        };
+
+        if (isFirstSnapshot) {
+          // On first snapshot: record only currentQueue if not already in today's history
+          if (currentQueue) {
+            tryRecordEvent(currentQueue, true);
+          }
+          isFirstSnapshot = false;
+        } else {
+          // Subsequent updates: record only currentQueue when a new queue is called
+          if (currentQueue) {
+            tryRecordEvent(currentQueue, true);
+          }
+        }
+
+        if (addedAny) {
+          saveDailyState();
+          renderAll();
+        }
+      };
+
+      eventSource.onerror = () => {
+        setConnectionStatus("error", "การเชื่อมต่อขัดข้อง");
+        showAlert("การเชื่อมต่อ SSE ขัดข้อง ระบบกำลังพยายามเชื่อมต่อใหม่อัตโนมัติ (อาจมีช่วงเวลาที่ข้อมูลขาดหาย)", true);
+        if (!wasDisconnected) {
+          addGapLog("การเชื่อมต่อ SSE ขาดหาย");
+          wasDisconnected = true;
+        }
+      };
+    }
+
+    // Periodic check for stale data (> 5 min without SSE event)
+    setInterval(() => {
+      if (lastEventTimestamp && Date.now() - lastEventTimestamp > STALE_THRESHOLD_MS) {
+        showAlert("ไม่ได้รับข้อมูลอัปเดตจากระบบกรมที่ดินเกิน 5 นาที กรุณาตรวจสอบการเชื่อมต่อ", false);
+      }
+    }, 30000);
+
+    // Rendering
+    function renderAll() {
+      document.getElementById("serviceDateLabel").textContent = currentDolDate || currentServiceDate;
+      document.getElementById("todayCount").textContent = historyRecords.length.toLocaleString("th-TH");
+
+      if (historyRecords.length > 0) {
+        const latest = historyRecords[historyRecords.length - 1];
+        if (document.getElementById("latestQueueNo").textContent === "—") {
+          document.getElementById("latestQueueNo").textContent = latest.queueNo;
+          document.getElementById("latestCounterText").textContent = "ช่องบริการ " + latest.counterNo;
+        }
+      }
+
+      renderCounterSummary();
+      renderPublicCounterGrid();
+      updateCounterFilterOptions();
+      renderHistoryTable();
+      renderStatsChart();
+      renderGapLogs();
+    }
+
+    function renderPublicCounterGrid() {
+      const grid = document.getElementById("publicCounterGrid");
+      if (!grid) return;
+
+      const latestByCounter = {};
+      const countsByCounter = {};
+      historyRecords.forEach(r => {
+        const c = r.counterNo || "ไม่ระบุ";
+        countsByCounter[c] = (countsByCounter[c] || 0) + 1;
+        latestByCounter[c] = r.queueNo;
+      });
+
+      const keys = Object.keys(countsByCounter).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+      if (keys.length === 0) {
+        grid.innerHTML = `<div class="empty-state">รอรับข้อมูลการเรียกคิวจากระบบกรมที่ดิน...</div>`;
+        return;
+      }
+
+      grid.innerHTML = keys.map(k => `
+        <div class="counter-card">
+          <div class="counter-card-title">ช่องบริการ ${escapeHtml(k)}</div>
+          <div class="counter-card-queue">${escapeHtml(latestByCounter[k])}</div>
+          <div class="counter-card-sub">เรียกแล้ววันนี้ ${countsByCounter[k].toLocaleString("th-TH")} คิว</div>
+        </div>
+      `).join("");
+    }
+
+    function getCounterCounts() {
+      const counts = {};
+      historyRecords.forEach(r => {
+        const c = r.counterNo || "ไม่ระบุ";
+        counts[c] = (counts[c] || 0) + 1;
+      });
+      return counts;
+    }
+
+    function renderCounterSummary() {
+      const container = document.getElementById("counterSummary");
+      const counts = getCounterCounts();
+      const keys = Object.keys(counts).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+
+      if (keys.length === 0) {
+        container.innerHTML = `<span class="counter-summary-label">แยกตามช่องบริการ:</span><span class="meta-time">ยังไม่มีข้อมูลการเรียกคิว</span>`;
+        return;
+      }
+
+      const chips = keys
+        .map(k => `<span class="counter-chip">ช่อง ${escapeHtml(k)}: <strong>${counts[k].toLocaleString("th-TH")}</strong></span>`)
+        .join("");
+      container.innerHTML = `<span class="counter-summary-label">แยกตามช่องบริการ:</span>${chips}`;
+    }
+
+    function updateCounterFilterOptions() {
+      const select = document.getElementById("filterCounterSelect");
+      const prev = select.value;
+      const counters = Array.from(new Set(historyRecords.map(r => r.counterNo).filter(Boolean)))
+        .sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+
+      select.innerHTML = `<option value="">ทุกช่องบริการ</option>` +
+        counters.map(c => `<option value="${escapeHtml(c)}">ช่องบริการ ${escapeHtml(c)}</option>`).join("");
+
+      if (counters.includes(prev)) {
+        select.value = prev;
+      }
+    }
+
+    function getFilteredHistory() {
+      const q = document.getElementById("searchQueueInput").value.trim().toLowerCase();
+      const counter = document.getElementById("filterCounterSelect").value;
+
+      const filtered = historyRecords.filter(r => {
+        if (q && !r.queueNo.toLowerCase().includes(q)) return false;
+        if (counter && r.counterNo !== counter) return false;
+        return true;
+      });
+
+      return sortOrder === "desc" ? [...filtered].reverse() : filtered;
+    }
+
+    function renderHistoryTable() {
+      const tbody = document.getElementById("historyTableBody");
+      const paginationBar = document.getElementById("paginationBar");
+      const rows = getFilteredHistory();
+
+      if (rows.length === 0) {
+        const msg = historyRecords.length === 0
+          ? "รอรับข้อมูลการเรียกคิวใหม่จากระบบกรมที่ดิน..."
+          : "ไม่พบข้อมูลที่ตรงกับเงื่อนไขการค้นหา";
+        tbody.innerHTML = `<tr><td colspan="4" class="empty-state">${msg}</td></tr>`;
+        paginationBar.style.display = "none";
+        return;
+      }
+
+      const totalRows = rows.length;
+      const totalPages = pageSize === "all" ? 1 : Math.max(1, Math.ceil(totalRows / pageSize));
+      if (currentPage > totalPages) currentPage = totalPages;
+      if (currentPage < 1) currentPage = 1;
+
+      const startIdx = pageSize === "all" ? 0 : (currentPage - 1) * pageSize;
+      const endIdx = pageSize === "all" ? totalRows : Math.min(startIdx + pageSize, totalRows);
+      const visibleRows = rows.slice(startIdx, endIdx);
+
+      tbody.innerHTML = visibleRows.map(r => `
+        <tr>
+          <td>${escapeHtml(r.time)}</td>
+          <td class="num"><strong>${escapeHtml(r.queueNo)}</strong></td>
+          <td class="num">${escapeHtml(r.counterNo)}</td>
+          <td class="num">${r.order !== "" ? escapeHtml(r.order) : "—"}</td>
+        </tr>
+      `).join("");
+
+      paginationBar.style.display = "flex";
+      document.getElementById("paginationInfo").textContent =
+        `แสดง ${(startIdx + 1).toLocaleString("th-TH")}–${endIdx.toLocaleString("th-TH")} จาก ${totalRows.toLocaleString("th-TH")} รายการ`;
+      document.getElementById("pageIndicator").textContent = `หน้า ${currentPage} / ${totalPages}`;
+      document.getElementById("prevPageBtn").disabled = currentPage <= 1 || pageSize === "all";
+      document.getElementById("nextPageBtn").disabled = currentPage >= totalPages || pageSize === "all";
+    }
+
+    function renderStatsChart() {
+      const hourlyCounts = {};
+      const counterCounts = getCounterCounts();
+
+      historyRecords.forEach(r => {
+        const h = r.hour || (r.time ? r.time.slice(0, 2) + ":00" : "ไม่ระบุ");
+        hourlyCounts[h] = (hourlyCounts[h] || 0) + 1;
+      });
+
+      // Insights
+      const hourKeys = Object.keys(hourlyCounts).sort();
+      let peakHour = "—";
+      let maxHourVal = 0;
+      hourKeys.forEach(h => {
+        if (hourlyCounts[h] > maxHourVal) {
+          maxHourVal = hourlyCounts[h];
+          peakHour = `${h} (${maxHourVal} คิว)`;
+        }
+      });
+
+      const counterKeys = Object.keys(counterCounts).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+      let peakCounter = "—";
+      let maxCounterVal = 0;
+      counterKeys.forEach(c => {
+        if (counterCounts[c] > maxCounterVal) {
+          maxCounterVal = counterCounts[c];
+          peakCounter = `ช่อง ${c} (${maxCounterVal} คิว)`;
+        }
+      });
+
+      document.getElementById("peakHourText").textContent = peakHour;
+      document.getElementById("peakCounterText").textContent = peakCounter;
+
+      const labels = currentStatsView === "hourly"
+        ? (hourKeys.length ? hourKeys : ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00"])
+        : counterKeys.map(c => "ช่อง " + c);
+
+      const values = currentStatsView === "hourly"
+        ? (hourKeys.length ? hourKeys.map(h => hourlyCounts[h]) : labels.map(() => 0))
+        : counterKeys.map(c => counterCounts[c]);
+
+      const wrapper = document.getElementById("chartWrapper");
+
+      if (typeof Chart === "undefined") {
+        // Defensive fallback if CDN failed to load
+        const maxVal = Math.max(...values, 1);
+        wrapper.innerHTML = `
+          <div class="fallback-bars">
+            ${labels.map((lbl, i) => `
+              <div class="fallback-bar-item">
+                <span class="fallback-val">${values[i]}</span>
+                <div class="fallback-bar" style="height: ${Math.max((values[i] / maxVal) * 180, 4)}px;"></div>
+                <span class="fallback-label">${escapeHtml(lbl)}</span>
+              </div>
+            `).join("")}
+          </div>
+        `;
+        return;
+      }
+
+      if (!document.getElementById("statsChart")) {
+        wrapper.innerHTML = `<canvas id="statsChart"></canvas>`;
+      }
+
+      const ctx = document.getElementById("statsChart").getContext("2d");
+      if (chartInstance) {
+        chartInstance.destroy();
+      }
+
+      const pieColors = [
+        "#2563eb", "#22c55e", "#f59e0b", "#ec4899",
+        "#8b5cf6", "#06b6d4", "#f97316", "#14b8a6",
+        "#6366f1", "#eab308"
+      ];
+
+      if (currentChartType === "pie") {
+        const total = values.reduce((sum, v) => sum + v, 0);
+        if (total === 0) {
+          wrapper.innerHTML = `<div class="empty-state">ยังไม่มีข้อมูลสำหรับแสดงกราฟวงกลม</div>`;
+          return;
+        }
+
+        chartInstance = new Chart(ctx, {
+          type: "pie",
+          data: {
+            labels,
+            datasets: [{
+              label: "จำนวนคิวที่เรียก",
+              data: values,
+              backgroundColor: labels.map((_, i) => pieColors[i % pieColors.length]),
+              borderColor: "#111827",
+              borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: "right",
+                labels: {
+                  color: "#e2e8f0",
+                  font: { family: "Noto Sans Thai, sans-serif", size: 12 },
+                  padding: 14
+                }
+              },
+              tooltip: {
+                backgroundColor: "#1e293b",
+                titleColor: "#f8fafc",
+                bodyColor: "#e2e8f0",
+                borderColor: "#334155",
+                borderWidth: 1,
+                padding: 10,
+                callbacks: {
+                  label: (context) => {
+                    const val = context.parsed;
+                    const pct = total > 0 ? ((val / total) * 100).toFixed(1) : "0.0";
+                    return ` ${context.label}: ${val} คิว (${pct}%)`;
+                  }
+                }
+              }
+            }
+          }
+        });
+        return;
+      }
+
+      chartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: "จำนวนคิวที่เรียก",
+            data: values,
+            backgroundColor: "#2563eb",
+            hoverBackgroundColor: "#3b82f6",
+            borderRadius: 8,
+            borderSkipped: false,
+            maxBarThickness: 56
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "#1e293b",
+              titleColor: "#f8fafc",
+              bodyColor: "#e2e8f0",
+              borderColor: "#334155",
+              borderWidth: 1,
+              padding: 10,
+              callbacks: {
+                label: (context) => ` จำนวนคิวที่เรียก: ${context.parsed.y} คิว`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: "#94a3b8", font: { family: "Noto Sans Thai, sans-serif" } }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: {
+                stepSize: 1,
+                precision: 0,
+                color: "#94a3b8",
+                callback: (val) => val + " คิว"
+              },
+              grid: { color: "rgba(148, 163, 184, 0.12)", drawBorder: false }
+            }
+          }
+        }
+      });
+    }
+
+    // Export CSV
+    function exportCSV() {
+      const rows = getFilteredHistory();
+      if (rows.length === 0) return;
+
+      const header = ["วันที่", "เวลา", "หมายเลขคิว", "ช่องบริการ", "ลำดับคิว"];
+      const csvLines = [
+        header.join(","),
+        ...rows.map(r => [
+          `"${r.dolDate}"`,
+          `"${r.time}"`,
+          `"${r.queueNo}"`,
+          `"${r.counterNo}"`,
+          `"${r.order}"`
+        ].join(","))
+      ];
+
+      const csvContent = "\uFEFF" + csvLines.join("\r\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `queue-phayao-291-${currentServiceDate}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Event Listeners
+    document.getElementById("reconnectBtn").addEventListener("click", startFirebaseViewer);
+    document.getElementById("searchQueueInput").addEventListener("input", () => {
+      currentPage = 1;
+      renderHistoryTable();
+    });
+    document.getElementById("filterCounterSelect").addEventListener("change", () => {
+      currentPage = 1;
+      renderHistoryTable();
+    });
+    document.getElementById("pageSizeSelect").addEventListener("change", (e) => {
+      pageSize = e.target.value === "all" ? "all" : Number(e.target.value);
+      currentPage = 1;
+      renderHistoryTable();
+    });
+    document.getElementById("prevPageBtn").addEventListener("click", () => {
+      if (currentPage > 1) {
+        currentPage--;
+        renderHistoryTable();
+      }
+    });
+    document.getElementById("nextPageBtn").addEventListener("click", () => {
+      currentPage++;
+      renderHistoryTable();
+    });
+    document.getElementById("exportCsvBtn").addEventListener("click", exportCSV);
+
+    document.getElementById("sortOrderBtn").addEventListener("click", (e) => {
+      sortOrder = sortOrder === "desc" ? "asc" : "desc";
+      e.target.textContent = sortOrder === "desc" ? "เรียง: ล่าสุดก่อน" : "เรียง: เก่าสุดก่อน";
+      currentPage = 1;
+      renderHistoryTable();
+    });
+
+    document.querySelectorAll(".view-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".view-btn").forEach(b => {
+          b.classList.remove("active");
+          b.setAttribute("aria-selected", "false");
+        });
+        btn.classList.add("active");
+        btn.setAttribute("aria-selected", "true");
+        currentViewMode = btn.dataset.mode;
+
+        const isPublic = currentViewMode === "public";
+        document.getElementById("publicCounterSection").classList.toggle("hidden-view", !isPublic);
+        document.getElementById("historySection").classList.toggle("hidden-view", isPublic);
+        document.getElementById("statsSection").classList.toggle("hidden-view", isPublic);
+      });
+    });
+
+    document.querySelectorAll(".tab-btn[data-view]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn[data-view]").forEach(b => {
+          b.classList.remove("active");
+          b.setAttribute("aria-selected", "false");
+        });
+        btn.classList.add("active");
+        btn.setAttribute("aria-selected", "true");
+        currentStatsView = btn.dataset.view;
+        document.getElementById("statsHeading").textContent =
+          currentStatsView === "hourly" ? "สถิติรายชั่วโมง" : "สถิติแยกตามช่องบริการ";
+        renderStatsChart();
+      });
+    });
+
+    document.querySelectorAll(".chart-type-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".chart-type-btn").forEach(b => {
+          b.classList.remove("active");
+          b.setAttribute("aria-selected", "false");
+        });
+        btn.classList.add("active");
+        btn.setAttribute("aria-selected", "true");
+        currentChartType = btn.dataset.chart;
+        renderStatsChart();
+      });
+    });
+
+    // Init (Online Cloud Viewer Only)
+    renderAll();
+    startFirebaseViewer();
+    setInterval(() => {
+      const todayStr = getBangkokDateString();
+      if (todayStr !== currentServiceDate) {
+        currentServiceDate = todayStr;
+        startFirebaseViewer();
+      }
+    }, 60000);
+  </script>
+</body>
+</html>
