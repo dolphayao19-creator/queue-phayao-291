@@ -149,6 +149,20 @@
       border-color: rgba(239, 68, 68, 0.35);
     }
 
+    /* Real-time Thai Date & Time Banner */
+    .realtime-datetime {
+      text-align: center;
+      font-size: clamp(1rem, 2vw, 1.25rem);
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      margin-bottom: var(--space-4);
+      font-variant-numeric: tabular-nums;
+    }
+
     /* Cards */
     .card {
       background: var(--surface);
@@ -597,6 +611,9 @@
         <span class="meta-time" id="lastUpdateText">อัปเดตล่าสุด: —</span>
       </div>
 
+      <!-- ข้อความแสดงวัน วันที่ เดือน ปี พ.ศ. และเวลาแบบเรียลไทม์ -->
+      <div id="realtimeThaiClock" class="realtime-datetime" aria-live="off">—</div>
+
       <div class="kpi-grid">
         <div class="kpi-box">
           <div class="kpi-label">คิวล่าสุดที่เรียก</div>
@@ -741,7 +758,7 @@
     let currentChartType = "bar"; // "bar" | "pie"
     let currentViewMode = "public"; // "public" | "officer"
     let sortOrder = "desc"; // "desc" | "asc"
-    let pageSize = 10; // 10 | 20 | "all"
+    let pageSize = 10; // 10 | 20 | 50 | "all"
     let currentPage = 1;
     let chartInstance = null;
 
@@ -767,6 +784,28 @@
       });
     }
 
+    function updateRealtimeThaiClock() {
+      const el = document.getElementById("realtimeThaiClock");
+      if (!el) return;
+      const now = new Date();
+      const parts = new Intl.DateTimeFormat("th-TH-u-ca-buddhist", {
+        timeZone: "Asia/Bangkok",
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+      }).formatToParts(now);
+
+      const map = {};
+      parts.forEach(p => { map[p.type] = p.value; });
+      const weekday = (map.weekday || "").startsWith("วัน") ? map.weekday : `วัน${map.weekday || ""}`;
+      el.textContent = `${weekday} ที่ ${map.day} ${map.month} พ.ศ.${map.year} เวลา ${map.hour}:${map.minute}:${map.second} น.`;
+    }
+
     function getBangkokHour(dateObj = new Date()) {
       const h = new Intl.DateTimeFormat("en-US", {
         timeZone: "Asia/Bangkok",
@@ -787,114 +826,7 @@
       }
     }
 
-    // Storage (best-effort wrapped in try/catch)
-    function loadDailyState(dateStr) {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY_PREFIX + dateStr);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed.records)) {
-          const deduped = [];
-          const seen = new Set();
-          parsed.records.forEach(r => {
-            if (!r || !r.queueNo) return;
-            const key = `${r.dolDate || dateStr}|${String(r.counterNo ?? "")}|${String(r.queueNo)}`;
-            if (!seen.has(key)) {
-              seen.add(key);
-              deduped.push({ ...r, eventKey: key });
-            }
-          });
-          historyRecords = deduped;
-          seenKeys = seen;
-        }
-        if (Array.isArray(parsed.gapLogs)) {
-          gapLogs = parsed.gapLogs;
-        }
-        if (parsed.dolDate) {
-          currentDolDate = parsed.dolDate;
-        }
-      } catch {
-        // Ignore storage errors in restricted environments
-      }
-    }
-
-    function saveDailyState() {
-      try {
-        localStorage.setItem(
-          STORAGE_KEY_PREFIX + currentServiceDate,
-          JSON.stringify({
-            dolDate: currentDolDate,
-            records: historyRecords,
-            gapLogs
-          })
-        );
-      } catch {
-        // Ignore storage errors
-      }
-    }
-
     // Firebase Cloud Sync via REST & SSE (Daily-only, no cross-day accumulation)
-    function sanitizeFirebaseKey(str) {
-      return String(str).replace(/[.#$\[\]\/]/g, "_");
-    }
-
-    function syncRecordToFirebase(record) {
-      if (currentSyncMode !== "collector" || !record) return;
-      try {
-        const key = sanitizeFirebaseKey(`${record.counterNo}_${record.queueNo}`);
-        fetch(`${FIREBASE_DB_URL}/queues_daily/${currentServiceDate}/records/${key}.json`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(record)
-        }).catch(() => {});
-      } catch {}
-    }
-
-    function syncMetaToFirebase(latestQueueNo, latestCounterNo) {
-      if (currentSyncMode !== "collector") return;
-      try {
-        fetch(`${FIREBASE_DB_URL}/queues_daily/${currentServiceDate}/meta.json`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            dolDate: currentDolDate || currentServiceDate,
-            latestQueueNo: latestQueueNo || "—",
-            latestCounterNo: latestCounterNo || "—",
-            lastUpdatedAt: getBangkokTimeString(),
-            updatedTimestamp: Date.now()
-          })
-        }).catch(() => {});
-      } catch {}
-    }
-
-    function syncGapLogsToFirebase() {
-      if (currentSyncMode !== "collector") return;
-      try {
-        fetch(`${FIREBASE_DB_URL}/queues_daily/${currentServiceDate}/gapLogs.json`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(gapLogs.slice(0, 15))
-        }).catch(() => {});
-      } catch {}
-    }
-
-    function cleanupOldFirebaseDays(activeDateStr) {
-      if (currentSyncMode !== "collector") return;
-      try {
-        fetch(`${FIREBASE_DB_URL}/queues_daily.json?shallow=true`)
-          .then(res => res.ok ? res.json() : null)
-          .then(val => {
-            if (!val || typeof val !== "object") return;
-            Object.keys(val).forEach((dateKey) => {
-              if (dateKey !== activeDateStr) {
-                fetch(`${FIREBASE_DB_URL}/queues_daily/${dateKey}.json`, { method: "DELETE" }).catch(() => {});
-              }
-            });
-          })
-          .catch(() => {});
-      } catch {}
-    }
-
     function stopFirebaseViewer() {
       if (firebaseEventSource) {
         firebaseEventSource.close();
@@ -995,36 +927,6 @@
       }
     }
 
-    function startDataConnection() {
-      const sseSelect = document.getElementById("sseSourceSelect");
-      if (sseSelect) {
-        sseSelect.style.display = currentSyncMode === "viewer" ? "none" : "";
-      }
-
-      if (currentSyncMode === "viewer") {
-        startFirebaseViewer();
-      } else {
-        stopFirebaseViewer();
-        if (currentSyncMode === "collector") {
-          cleanupOldFirebaseDays(currentServiceDate);
-        }
-        connectSSE();
-      }
-    }
-
-    // Gap Logging
-    function addGapLog(message) {
-      const entry = {
-        time: getBangkokTimeString(),
-        message
-      };
-      gapLogs.unshift(entry);
-      if (gapLogs.length > 30) gapLogs.pop();
-      saveDailyState();
-      syncGapLogsToFirebase();
-      renderGapLogs();
-    }
-
     function renderGapLogs() {
       const container = document.getElementById("gapLogContainer");
       const list = document.getElementById("gapLogList");
@@ -1066,155 +968,7 @@
       document.getElementById("alertBanner").className = "alert-banner";
     }
 
-    // Daily Rollover Check
-    function checkDailyRollover(incomingDolDate) {
-      const todayStr = getBangkokDateString();
-      const dateChanged = todayStr !== currentServiceDate;
-      const dolDateChanged = incomingDolDate && currentDolDate && incomingDolDate !== currentDolDate;
-
-      if (dateChanged || dolDateChanged) {
-        currentServiceDate = todayStr;
-        currentDolDate = incomingDolDate || currentDolDate;
-        historyRecords = [];
-        seenKeys = new Set();
-        gapLogs = [];
-        isFirstSnapshot = true;
-        saveDailyState();
-        cleanupOldFirebaseDays(currentServiceDate);
-        renderAll();
-      } else if (incomingDolDate && !currentDolDate) {
-        currentDolDate = incomingDolDate;
-      }
-    }
-
-    // SSE Connection
-    function connectSSE() {
-      if (eventSource) {
-        eventSource.close();
-        eventSource = null;
-      }
-
-      setConnectionStatus("connecting", "กำลังเชื่อมต่อ...");
-
-      if (window.location.protocol === "https:" && currentSseUrl.startsWith("http://")) {
-        setConnectionStatus("error", "ถูกบล็อก (HTTP)");
-        showAlert("แหล่งข้อมูลเครือข่ายภายใน (ilands แบบ HTTP) ไม่สามารถเชื่อมต่อจากหน้าเว็บ HTTPS ได้ กรุณาดาวน์โหลดไฟล์ index.html ไปเปิดใช้งานในเครื่องสำนักงานโดยตรง", true);
-        return;
-      }
-
-      try {
-        eventSource = new EventSource(currentSseUrl);
-      } catch (err) {
-        setConnectionStatus("error", "เชื่อมต่อไม่สำเร็จ");
-        showAlert("ไม่สามารถสร้างการเชื่อมต่อ SSE ได้ กรุณาตรวจสอบเครือข่ายหรือเปิดใช้งานผ่านเว็บเบราว์เซอร์", true);
-        return;
-      }
-
-      let wasDisconnected = false;
-
-      eventSource.onopen = () => {
-        setConnectionStatus("live", "ข้อมูลสด");
-        hideAlert();
-        if (wasDisconnected) {
-          addGapLog("เชื่อมต่อ SSE กลับเข้ามาสำเร็จ");
-          wasDisconnected = false;
-        }
-      };
-
-      eventSource.onmessage = (event) => {
-        lastEventTimestamp = Date.now();
-        document.getElementById("lastUpdateText").textContent = "อัปเดตล่าสุด: " + getBangkokTimeString();
-        hideAlert();
-
-        // Level 1 Dedup: exact raw string match
-        if (event.data === lastRawData) {
-          return;
-        }
-        lastRawData = event.data;
-
-        const layer1 = safeParse(event.data);
-        if (!layer1) return;
-
-        const layer2 = safeParse(layer1.manageListQueue);
-        if (!layer2) return;
-
-        const dolDate = layer2.date || "";
-        checkDailyRollover(dolDate);
-
-        const currentQueue = safeParse(layer2.currentQueue);
-        const queueArr = Array.isArray(layer2.queue) ? layer2.queue : [];
-
-        // Update latest queue KPI immediately from real currentQueue
-        if (currentQueue && currentQueue.queueNo) {
-          document.getElementById("latestQueueNo").textContent = currentQueue.queueNo;
-          document.getElementById("latestCounterText").textContent = "ช่องบริการ " + (currentQueue.counterNo ?? "—");
-          syncMetaToFirebase(currentQueue.queueNo, currentQueue.counterNo ?? "—");
-        }
-
-        const now = new Date();
-        const nowTime = getBangkokTimeString(now);
-        const nowHour = getBangkokHour(now);
-        let addedAny = false;
-
-        // Helper to record a unique queue call event (without order, because order shifts in the 20-item sliding window)
-        const tryRecordEvent = (item, recordNow) => {
-          if (!item || !item.queueNo) return;
-          const counterNo = String(item.counterNo ?? "");
-          const queueNo = String(item.queueNo ?? "");
-          const order = item.order !== undefined && item.order !== null ? Number(item.order) : "";
-          const eventKey = `${dolDate || currentServiceDate}|${counterNo}|${queueNo}`;
-
-          if (seenKeys.has(eventKey)) return;
-          seenKeys.add(eventKey);
-
-          if (recordNow) {
-            const newRecord = {
-              serviceDate: currentServiceDate,
-              dolDate: dolDate || currentServiceDate,
-              time: nowTime,
-              hour: nowHour,
-              detectedAt: now.toISOString(),
-              queueNo,
-              counterNo,
-              order,
-              eventKey
-            };
-            historyRecords.push(newRecord);
-            syncRecordToFirebase(newRecord);
-            addedAny = true;
-          }
-        };
-
-        if (isFirstSnapshot) {
-          // On first snapshot: record only currentQueue if not already in today's history
-          if (currentQueue) {
-            tryRecordEvent(currentQueue, true);
-          }
-          isFirstSnapshot = false;
-        } else {
-          // Subsequent updates: record only currentQueue when a new queue is called
-          if (currentQueue) {
-            tryRecordEvent(currentQueue, true);
-          }
-        }
-
-        if (addedAny) {
-          saveDailyState();
-          renderAll();
-        }
-      };
-
-      eventSource.onerror = () => {
-        setConnectionStatus("error", "การเชื่อมต่อขัดข้อง");
-        showAlert("การเชื่อมต่อ SSE ขัดข้อง ระบบกำลังพยายามเชื่อมต่อใหม่อัตโนมัติ (อาจมีช่วงเวลาที่ข้อมูลขาดหาย)", true);
-        if (!wasDisconnected) {
-          addGapLog("การเชื่อมต่อ SSE ขาดหาย");
-          wasDisconnected = true;
-        }
-      };
-    }
-
-    // Periodic check for stale data (> 5 min without SSE event)
+    // Periodic check for stale data (> 5 min without update)
     setInterval(() => {
       if (lastEventTimestamp && Date.now() - lastEventTimestamp > STALE_THRESHOLD_MS) {
         showAlert("ไม่ได้รับข้อมูลอัปเดตจากระบบกรมที่ดินเกิน 5 นาที กรุณาตรวจสอบการเชื่อมต่อ", false);
@@ -1370,7 +1124,6 @@
         hourlyCounts[h] = (hourlyCounts[h] || 0) + 1;
       });
 
-      // Insights
       const hourKeys = Object.keys(hourlyCounts).sort();
       let peakHour = "—";
       let maxHourVal = 0;
@@ -1405,7 +1158,6 @@
       const wrapper = document.getElementById("chartWrapper");
 
       if (typeof Chart === "undefined") {
-        // Defensive fallback if CDN failed to load
         const maxVal = Math.max(...values, 1);
         wrapper.innerHTML = `
           <div class="fallback-bars">
@@ -1646,6 +1398,8 @@
     });
 
     // Init (Online Cloud Viewer Only)
+    updateRealtimeThaiClock();
+    setInterval(updateRealtimeThaiClock, 1000);
     renderAll();
     startFirebaseViewer();
     setInterval(() => {
